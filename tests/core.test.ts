@@ -2,10 +2,10 @@
 import { expect, test } from 'bun:test'
 import { join } from 'node:path'
 import { defineCommand, decodeBytesToUtf8 } from 'just-bash'
-import { createChatFs, type ChatMessage, type Source } from '../src/fs/chat.ts'
-import { createShell, execute, type CommandContext } from '../src/shell.ts'
-import tail from '../src/commands/tail.ts'
-import head from '../src/commands/head.ts'
+import { createChatFs, type ChatMessage, type Source } from '../src/core/fs/chat.ts'
+import { createShell, execute, type CommandContext } from '../src/core/shell.ts'
+import tail from '../src/core/command/tail.ts'
+import head from '../src/core/command/head.ts'
 import { entries } from '../src/site/server.ts'
 
 const root = join(import.meta.dir, '..')
@@ -34,7 +34,9 @@ const fakeSource = () => {
 
 const shell = (source: Source, sent: string[] = []) => {
     const chat = createChatFs(source)
-    const context = { chat, images: [] } as unknown as CommandContext
+    // tail and head reach fs/chat.ts through the loader, the same way the running bot does.
+    const kernel = { loadMod: async (path: string) => await import(`../src/${path}`) }
+    const context = { chat, images: [], kernel } as unknown as CommandContext
     const discord = defineCommand('discord', async (args, ctx) => {
         sent.push(`${args.join(' ')} ${decodeBytesToUtf8(ctx.stdin).trim()}`)
         return { stdout: '{"id":"999"}\n', stderr: '', exitCode: 0 }
@@ -62,7 +64,7 @@ test('workspace scripts reach discord through PATH', async () => {
     const [call] = sent
     expect(call.startsWith('POST /channels/42/messages ')).toBe(true)
     expect(JSON.parse(call.slice(call.indexOf('{')))).toMatchObject({ content: 'hi there', message_reference: { message_id: '1250' }, allowed_mentions: { parse: [] } })
-    expect(await execute(bash, 'cat /src/package.json | jq -r .name')).toBe('gork\n')
+    expect(await execute(bash, 'cat /src/package.json | jq -r .name')).toBe('clod\n')
     expect(await execute(bash, 'cat /src/../../etc/hosts')).toContain('No such file')
 })
 
@@ -78,7 +80,7 @@ test('trace shows events, thinking, commands and output', () => {
 })
 
 test('uncached DM channels are fetched and the message replayed once', async () => {
-    const { default: raw } = await import('../src/hooks/raw.ts')
+    const { default: raw } = await import('../src/core/hooks/raw.ts')
     const cache = new Set<string>(), handled: string[] = []
     const client = {
         channels: { cache: { has: (id: string) => cache.has(id) }, fetch: async (id: string) => { cache.add(id) } },

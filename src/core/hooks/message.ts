@@ -1,7 +1,7 @@
 // Decides which Discord messages wake the agent and how they are described to it. Messages that do not
 // mention the bot are only counted; the agent reads /chat when it wants the context.
 import type { Message } from 'discord.js'
-import type { kernel as Kernel } from '../kernel.ts'
+import type { kernel as Kernel } from '../../kernel.ts'
 
 // Bot ping-pong stops after this many consecutive bot messages in a reply chain; a human message resets it.
 export const botChainLimit = 6
@@ -33,8 +33,7 @@ export default async (message: Message, instance: any, kernel: typeof Kernel) =>
     const me = message.client.user
     if (message.author.id === me.id) return
     const addressed = message.channel.isDMBased()
-        || message.mentions.users.has(me.id)
-        || message.mentions.repliedUser?.id === me.id
+        || message.mentions.has(me)
     instance.unseen ??= {}
     if (!addressed) {
         instance.unseen[message.channelId] = (instance.unseen[message.channelId] ?? 0) + 1

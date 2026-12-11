@@ -1,5 +1,5 @@
 {
-  "name": "gork",
+  "name": "clod",
   "version": "1.0.0",
   "scripts": {
     "start": "bun --no-deprecation src/kernel.ts",
@@ -8,11 +8,11 @@
   },
   "dependencies": {
     "@anthropic-ai/claude-agent-sdk": "^0.3.326",
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "discord.js": "latest",
     "exa-js": "latest",
     "file-type": "^22.3.0",
     "just-bash": "^3.6.1",
-    "sharp": "^0.35.5",
     "zod": "^4"
   },
   "devDependencies": {

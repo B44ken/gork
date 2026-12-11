@@ -7,19 +7,28 @@ export const root = resolve(src, '..')
 const self = resolve(src, 'kernel.ts')
 
 // Live objects (discord clients, the agent thread, the http server) survive reloads here.
-export const state: any = (globalThis as any).gork ??= { version: 0, instances: {} }
+export const state: any = (globalThis as any).clod ??= { version: 0, instances: {} }
 
 // ponytail: each deploy imports a fresh copy of src/ and the old copy stays in memory; fine while deploys are rare.
 export const load = async (path: string) => (await import(`${src}/${path}?v=${state.version}`)).default
+// The whole module namespace instead of its default export. Modules that need another module's
+// helpers (system.ts, fs/chat.ts, site/server.ts) go through this, so a deploy refreshes those too
+// instead of handing back the copy the loader already has in memory.
+export const loadMod = async <T>(path: string) => await import(`${src}/${path}?v=${state.version}`) as T
 
 export const report = (error: unknown, where = 'kernel') => {
     const text = `[error] ${where}: ${error instanceof Error ? error.stack ?? error.message : String(error)}`.slice(0, 4000)
     console.error(text)
-    // The agent can read /src, so it hears about its own broken code.
-    for (const instance of Object.values<any>(state.instances)) instance.thread?.push(text)
+    // The agent can read /src, so it hears about its own broken code. Backends with a report()
+    // method get a trace entry instead of an event, so a failing turn cannot feed errors back
+    // into its own queue.
+    for (const instance of Object.values<any>(state.instances)) {
+        if (instance.thread?.report) instance.thread.report(text)
+        else instance.thread?.push(text)
+    }
 }
 
-export const reconcile = () => load('boot.ts').then(boot => boot(state, kernel)).catch(error => report(error, 'boot.ts'))
+export const reconcile = () => load('core/boot.ts').then(boot => boot(state, kernel)).catch(error => report(error, 'core/boot.ts'))
 
 const run = async (cmd: string[]) => {
     const proc = Bun.spawn(cmd, { cwd: root, stdout: 'pipe', stderr: 'pipe' })
@@ -44,7 +53,7 @@ const deploy = () => deploying ??= (async () => {
     }
 })()
 
-export const kernel = { src, root, state, load, report, reconcile, deploy }
+export const kernel = { src, root, state, load, loadMod, report, reconcile, deploy }
 
 if (import.meta.main) {
     process.on('unhandledRejection', error => report(error, 'unhandled rejection'))

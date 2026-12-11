@@ -1,2 +1,13 @@
 node_modules/
 instances.json
+ledger/.dev.vars
+ledger/.api-key
+ledger/ledger.db*
+/config.json
+
+# wrangler files
+.wrangler
+.dev.vars*
+!.dev.vars.example
+.env*
+!.env.example
